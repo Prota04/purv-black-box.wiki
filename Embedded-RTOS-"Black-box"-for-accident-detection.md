@@ -37,3 +37,7 @@ The project contains several main software components:
 - SOS LED matrix output
 - Crash data storage
 - POSIX threads for the three application tasks
+
+## System architecture
+
+<img width="1448" height="826" alt="Black box - accident detection architecture" src="https://github.com/user-attachments/assets/5ffe800e-8fc2-44d1-8c3f-2b317bca2b02" />
