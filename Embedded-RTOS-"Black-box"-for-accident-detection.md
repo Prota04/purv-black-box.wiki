@@ -1,5 +1,3 @@
-# Embedded RTOS Black Box for Accident Detection
-
 This project implements an embedded black box system for accident detection on a Raspberry Pi 3B+.
 
 The system uses an LSM9DS1 inertial measurement unit (IMU) to continuously monitor vehicle movement. Accidents can be detected based on high acceleration or vehicle rollover.
