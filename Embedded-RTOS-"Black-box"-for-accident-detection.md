@@ -37,9 +37,3 @@ The project contains several main software components:
 - SOS LED matrix output
 - Crash data storage
 - POSIX threads for the three application tasks
-
-## Project Goal
-
-The goal of the project is to detect an accident in real time and preserve the information that can be useful after the event.
-
-The system stores the IMU samples recorded before the accident and captures an image of the accident scene. It also measures the time between the beginning of an accident and the arrival of the first image data in the camera buffer.
