@@ -28,7 +28,7 @@ The system is built around a Raspberry Pi 3B+ and uses:
 - Raspberry Pi Sense HAT
 - Raspberry Pi 3B+
 
-## Main Components
+## Software
 
 The project contains several main software components:
 
