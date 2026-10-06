@@ -40,4 +40,6 @@ The project contains several main software components:
 
 ## System architecture
 
-<img width="1448" height="826" alt="Black box - accident detection architecture" src="https://github.com/user-attachments/assets/5ffe800e-8fc2-44d1-8c3f-2b317bca2b02" />
+<img width="900"
+     alt="Black box - accident detection architecture"
+     src="https://github.com/user-attachments/assets/5ffe800e-8fc2-44d1-8c3f-2b317bca2b02" />
