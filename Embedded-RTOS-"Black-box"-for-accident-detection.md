@@ -39,5 +39,10 @@ The project contains several main software components:
 - POSIX threads for the three application tasks
 
 ## System architecture
-<img width="1681" height="936" alt="Raspberry Pi Crash Logger Architecture" src="https://github.com/user-attachments/assets/efd3aa4a-7459-43da-a795-71c0431f2d8f" />
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/efd3aa4a-7459-43da-a795-71c0431f2d8f"
+       alt="Raspberry Pi Crash Logger Architecture"
+       width="900">
+</p>
 
