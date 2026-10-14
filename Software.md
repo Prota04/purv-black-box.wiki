@@ -156,4 +156,41 @@ Timestamping: Inside the background thread, right before the memcpy operation be
 
 Memory Locking: To guarantee that the secure image buffer is never swapped out to the SD card by the Linux kernel's virtual memory manager (which would introduce massive, unpredictable latency), the buffer is locked into physical RAM using the mlock() system call immediately after allocation.
 
+### Kernel ring buffer driver (`/dev/crash_buffer`)
+
+The `crash_buffer` kernel module provides the circular buffer that stores the most recent IMU samples. It is implemented as a Linux character driver (`dev/crash_buffer.c`) and exposes the device node `/dev/crash_buffer`.
+
+The buffer holds `BUFFER_SIZE` (2500) raw LSM9DS1 samples, which corresponds to 5 seconds of pre-accident data at the 500 Hz sampling rate. It is allocated once at module load with `kmalloc_array()`. When the buffer is full, a new sample overwrites the oldest one.
+
+### Source Files
+
+- `dev/crash_buffer.c` — Kernel module implementing the ring buffer and its file operations.
+- `include/uapi.h` — Shared definitions of `BUFFER_SIZE`, the raw sample structure, and the ioctl commands.
+
+### Interface
+
+| Operation | Caller | Purpose |
+| --- | --- | --- |
+| `write()` | Task 1 | Appends one raw sample (the length must equal `sizeof(lsm9ds1_raw_sample_t)`) |
+| `read()` | Task 3 | Returns the stored samples ordered from oldest to newest |
+| `ioctl(CRASH_BUFFER_IOC_LOCK)` | Task 1, Task 3 | Freezes the buffer |
+| `ioctl(CRASH_BUFFER_IOC_UNLOCK)` | Task 1, Task 3 | Unfreezes the buffer and resets it |
+
+### Synchronization with Spinlocks
+
+The ring buffer is shared between Task 1, which writes a sample every 2 ms, and Task 3, which reads the buffer after an accident. The state that must stay consistent (`head`, `tail`, `count`, the sample array, and the `is_buffer_locked` flag) is protected by a single spinlock, `buffer_lock`, declared with `DEFINE_SPINLOCK()`.
+
+A spinlock is used instead of a mutex because every critical section is only a few instructions long. Task 1 runs under `SCHED_FIFO` and cannot be delayed by a contending thread for long. All lock acquisitions use `spin_lock_irqsave()` and `spin_unlock_irqrestore()`, which also disable local interrupts while the lock is held.
+
+Operations that can sleep are deliberately kept outside the locked regions:
+
+- **`write()`** — `copy_from_user()` is performed before the lock is taken. The critical section only checks the freeze flag, stores the sample at `head`, advances the indices, and, when the buffer is full, advances `tail` to discard the oldest sample.
+- **`read()`** — The `count` and `tail` values are snapshotted under the lock. The `kmalloc()` of a temporary buffer happens outside the lock. The lock is then taken again only to copy the samples, in chronological order, into the temporary buffer. `copy_to_user()` runs after the lock is released.
+- **`ioctl()`** — Setting and clearing the freeze flag, and resetting `head`, `tail` and `count` on unlock, are done under the lock.
+
+### Freeze Mechanism
+
+When Task 1 detects an accident, it calls `CRASH_BUFFER_IOC_LOCK`, which sets `is_buffer_locked` under the spinlock. While the flag is set, `write()` silently drops incoming samples and still reports success, so the real-time task never blocks or fails. This keeps the 5 seconds of pre-accident data from being overwritten while Task 3 reads it.
+
+After the crash data has been saved, `CRASH_BUFFER_IOC_UNLOCK` clears the flag and resets the buffer indices in a single critical section. Sampling then resumes with an empty buffer.
 
