@@ -106,8 +106,71 @@ The converted measurements are passed to the accident detection algorithm for co
 This separation allows the userspace driver to remain responsible for sensor communication, while the accident detection module performs higher-level signal processing.
 
 
+# Mathematical Model of Accident Detection
+
+The accident detection algorithm uses measurements from the LSM9DS1 accelerometer to detect potential collisions and vehicle rollovers. Two independent triggers are implemented: **impact detection** and **rollover detection**.
+
+### Impact Detection
+
+A potential collision is detected based on the total acceleration measured along the X, Y, and Z axes.
+
+The acceleration magnitude is calculated as:
+
+`a_total = sqrt(ax² + ay² + az²)`
+
+where `ax`, `ay`, and `az` are acceleration components expressed in g.
+
+An impact event is triggered when:
+
+`a_total >= 4 g`
+
+This condition must be satisfied for 2 consecutive samples to avoid triggering on a single acceleration spike.
+
+### Rollover Detection
+
+A potential rollover is detected based on the vehicle's orientation, calculated from accelerometer measurements.
+
+Two orientation angles are calculated:
+
+- **Roll** – rotation around the X axis.
+- **Pitch** – rotation around the Y axis.
+
+The angles are calculated as:
+
+`roll = atan2(ay, az)`
+
+`pitch = atan2(-ax, sqrt(ay² + az²))`
+
+The total tilt angle is then calculated using:
+
+`tilt = acos(cos(roll) * cos(pitch))`
+
+The trigonometric calculations use radians, while the resulting angles are expressed in degrees.
+
+A rollover event is triggered when:
+
+`tilt >= 60°`
+
+<p align="center">
+  <img
+    src="https://github.com/user-attachments/assets/16030840-6221-4bc9-9020-bea91675a07d"
+    alt="Roll, Pitch, and Tilt"
+    width="600"
+  />
+</p>
 
 
+The condition must be satisfied for 50 consecutive samples, corresponding to approximately 100 ms at the nominal sampling frequency of 500 Hz.
+
+### Accident Trigger and System Response
+
+Separate counters are used for impact and rollover detection. If a measurement falls below the corresponding threshold, its counter is reset.
+
+Once a trigger condition is confirmed, the algorithm sets the appropriate detection flag and returns an ACCIDENT_EVENT_IMPACT or ACCIDENT_EVENT_ROLLOVER event.
+
+Task 1 then records the detection timestamp, locks the kernel ring buffer, and signals Task 2 to activate the camera and SOS response.
+
+The gyroscope measurements are stored for later analysis.
 
 # SOS LED matrix output
 
