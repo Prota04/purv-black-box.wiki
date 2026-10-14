@@ -1,2 +1,2 @@
 ## Camera Module
-* [MIPI-CSI Camera](MIPI-CSI camera)
+* [MIPI-CSI camera](MIPI-CSI-camera)
