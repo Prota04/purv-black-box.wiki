@@ -156,7 +156,7 @@ Timestamping: Inside the background thread, right before the memcpy operation be
 
 Memory Locking: To guarantee that the secure image buffer is never swapped out to the SD card by the Linux kernel's virtual memory manager (which would introduce massive, unpredictable latency), the buffer is locked into physical RAM using the mlock() system call immediately after allocation.
 
-### Kernel ring buffer driver (`/dev/crash_buffer`)
+# Kernel ring buffer driver (`/dev/crash_buffer`)
 
 The `crash_buffer` kernel module provides the circular buffer that stores the most recent IMU samples. It is implemented as a Linux character driver (`dev/crash_buffer.c`) and exposes the device node `/dev/crash_buffer`.
 
