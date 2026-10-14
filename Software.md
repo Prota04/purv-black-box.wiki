@@ -15,7 +15,7 @@ The driver is implemented in C and operates in Linux userspace. It communicates 
 - `include/uapi.h` — Shared definitions for sensor addresses and raw sample structures.
 - `src/task1_lsm9ds1.c` — Periodic sensor sampling and integration with the accident detection system.
 
-## Sensor Configuration
+### Sensor Configuration
 
 The accelerometer and gyroscope are configured for high-frequency measurement in order to support real-time accident detection.
 
@@ -36,7 +36,7 @@ The sensor output data rate and application sampling frequency are different par
 
 The selected accelerometer range of ±16 g allows the system to measure acceleration values exceeding the configured 4 g impact detection threshold.
 
-## I2C Communication
+### I2C Communication
 
 The driver uses the Linux `i2c-dev` interface to communicate with the sensor from userspace.
 
@@ -48,7 +48,7 @@ Configuration registers are written using the `write()` system call, while measu
 
 The sensor supports register auto-increment, configured using the `IF_ADD_INC` bit in `CTRL_REG8`. This enables consecutive measurement registers to be accessed during a multi-byte transfer.
 
-## Register Configuration
+### Register Configuration
 
 The driver configures the following registers during sensor initialization.
 
@@ -65,7 +65,7 @@ The `CTRL_REG8` configuration enables Block Data Update (BDU), which prevents ou
 
 The initialization procedure also includes a 20 ms delay after configuration, allowing the sensor to start producing measurements.
 
-## Sensor Data Acquisition
+### Sensor Data Acquisition
 
 Raw acceleration measurements are read from consecutive registers beginning at `OUT_X_L_XL` (`0x28`).
 
@@ -93,7 +93,7 @@ Converted acceleration values are stored in units of g, while angular velocity v
 
 Both raw and converted measurements are made available to the application.
 
-## Integration with the Black Box System
+### Integration with the Black Box System
 
 The LSM9DS1 userspace driver is used by Task 1, the highest-priority real-time thread.
 
