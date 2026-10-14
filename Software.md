@@ -194,3 +194,60 @@ When Task 1 detects an accident, it calls `CRASH_BUFFER_IOC_LOCK`, which sets `i
 
 After the crash data has been saved, `CRASH_BUFFER_IOC_UNLOCK` clears the flag and resets the buffer indices in a single critical section. Sampling then resumes with an empty buffer.
 
+# Crash data storage (Task 3)
+
+Task 3 is responsible for saving the crash evidence to persistent storage. It is implemented in `src/storage.c` and runs as a normal Linux thread under the `SCHED_OTHER` policy, because writing to the SD card is slow and must never compete with the real-time tasks.
+
+After an accident, Task 3 reads the frozen IMU history from the kernel ring buffer and stores it together with the camera frame captured by Task 2. Each accident is saved to its own directory, named after the accident detection timestamp.
+
+### Source Files
+
+- `include/storage.h` — Shared task arguments structure and the public interface of the storage module.
+- `src/storage.c` — Task 3 thread, communication with `/dev/crash_buffer`, and writing of the telemetry and image files.
+- `include/camera_capture.h` — Definition of the `camera_image_t` structure received from Task 2.
+
+### Task Synchronization
+
+Task 3 is idle until Task 2 hands over the crash data. The two tasks communicate through the `storage_task_args_t` structure, which is protected by a `pthread_mutex_t` and a `pthread_cond_t`.
+
+1. Task 3 locks the mutex and waits on the condition variable until the `data_ready` flag is set.
+2. After capturing the camera frame, Task 2 locks the mutex and stores the detection timestamp, the `captured` status, and the image descriptor. It then sets `data_ready`, calls `pthread_cond_signal()`, and unlocks the mutex.
+3. Task 3 wakes up, copies the received values into local variables, and releases the mutex before starting any file operations.
+
+Task 3 copies the data under the mutex and releases it before any slow storage operation begins, so Task 2 is never blocked by file I/O. If the camera capture failed, Task 3 still saves the IMU telemetry and reports a warning that no image is available.
+
+### Reading the Kernel Ring Buffer
+
+The function `storage_task_save_crash_data()` performs the following steps:
+
+1. Creates the base directory `/var/log/blackbox` and the crash directory `crash_<detection_timestamp_ns>`.
+2. Opens `/dev/crash_buffer`.
+3. Freezes the buffer with the `CRASH_BUFFER_IOC_LOCK` ioctl. Task 1 has already locked the buffer when the accident was detected, so this call only guarantees that the buffer stays frozen while it is being read.
+4. Allocates a user-space buffer for `BUFFER_SIZE` (2500) samples and reads the complete history with a single `read()` call. The driver returns the samples ordered from oldest to newest.
+5. Writes the output files.
+6. Unlocks and resets the buffer with `CRASH_BUFFER_IOC_UNLOCK`, which allows Task 1 to start logging again.
+
+The unlock step is located in the cleanup section of the function, so the buffer is released even when saving a file fails.
+
+### Saved Files
+
+| File | Content |
+| --- | --- |
+| `accident_details.txt` | Accident summary and the full sensor history in CSV format |
+| `accident_site.raw` | Exact bytes of the captured camera frame (10-bit packed Bayer, lossless original) |
+| `accident_site.ppm` | Color preview image generated from the RAW frame |
+
+**Telemetry file.** The header contains the number of recorded samples, the corresponding duration (samples divided by 500 Hz), and the maximum total acceleration in g, calculated as the magnitude of the acceleration vector using the same 0.000732 g/LSB scale as the sensor driver. The sensor history follows as one CSV row per sample: `timestamp_ns,accel_x,accel_y,accel_z,gyro_x,gyro_y,gyro_z`. The values are the raw sensor readings.
+
+**RAW image.** The frame is written exactly as it was received from the Unicam block, so all 10-bit sensor data is preserved.
+
+**PPM preview.** The packed 10-bit format (pRAA) cannot be opened by regular image viewers. The preview is created by unpacking the upper 8 bits of each Bayer sample into an 8-bit Bayer matrix and applying a simple bilinear demosaicing algorithm for the SRGGB pattern. The result is written as a binary RGB (P6) PPM file. If the preview cannot be created, only a warning is printed, because the RAW file already contains the original capture.
+
+### Reliable Writing
+
+To make sure that the crash data survives a power loss after the accident, the files are written with the following measures:
+
+- The telemetry file and the RAW image are flushed to the storage device with `fsync()` before the files are closed.
+- The RAW image is written in a loop that handles partial writes and retries the call when it is interrupted by a signal (`EINTR`).
+- The RAW file is created with `0600` permissions.
+- Every step checks its return value, and failures are reported through the cleanup path of the function.
